@@ -237,7 +237,7 @@ h1{font-size:clamp(44px,7vw,84px);line-height:1;margin:0 0 6px;font-weight:800;c
     <button id="mpcreate" class="big">إنشاء غرفة جديدة</button>
     <label class="fl" for="mpcode">أو ادخل غرفة صديقك برمزها</label>
     <div class="row"><input id="mpcode" class="inp" maxlength="6" placeholder="مثال: K7Q2X" dir="ltr" autocapitalize="characters" autocomplete="off"><button id="mpjoin" class="ghost">انضمام</button></div>
-    <p class="note" id="mpnote">أنشئ غرفة وأرسل رمزها لأصدقائك، ثم يدخل كل واحد الرمز من جهازه. ابقَ داخل اللعبة لأنك مضيف الغرفة.</p>
+    <p class="note" id="mpnote">أنشئ غرفة وأرسل رمزها لأصدقائك، ثم يدخل كل واحد الرمز من جهازه. الغرفة تبقى شغّالة حتى لو خرج منشئها.</p>
     <button id="mpback" class="ghost">رجوع</button>
   </div>
 </div>
@@ -984,34 +984,36 @@ function updObjHUD(){const el=$('obj');if(GT!=='mission'||!MS.def){if(objCache){
  drawWaypoints();const u=$('use');if(MS.use&&mode==='play'){u.style.display='block';u.firstChild.textContent=(isTouch?'اضغط مطولاً على زر تفاعل: ':'اضغط مطولاً E: ')+MS.use.txt;u.lastChild.firstChild.style.width=(MS.useP/MS.use.time*100)+'%'}else u.style.display='none'}
 
 /* ---------------- multiplayer (room capability) ---------------- */
-/* ---- P2P rooms (WebRTC via PeerJS) for when the game runs on a normal website ---- */
+/* ---- online rooms via public MQTT relays: works behind any NAT / mobile network, no host needed ---- */
 function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-const TURN=['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'].map(u=>({urls:u,username:'openrelayproject',credential:'openrelayproject'}));
-function peerOpt(){const o={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},...TURN]}};try{const ps=new URLSearchParams(location.search).get('ps');if(ps){const [h,p]=ps.split(':');Object.assign(o,{host:h,port:+p,path:'/',secure:false})}}catch(e){}return o}
-function p2pNS(){return{join:name=>new Promise(async(resolve,reject)=>{
- if(!window.Peer){try{await loadScript('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')}catch(e){reject(e);return}}
- const fns=[],conns=new Map();let myPres={},state={},prev=new Set(),me=null,isHost=false,hostConn=null,timer=null,closed=false,settled=false,peer;
- const ok=a=>{if(!settled){settled=true;resolve(a)}},fail=e=>{if(!settled){settled=true;try{peer&&peer.destroy()}catch(_){}reject(e)}};
- const deliver=()=>{const ids=Object.keys(state);const peers=ids.map(id=>({peer:id,sameTab:id===me,isMe:id===me,kind:'viewer',guest:false,by:null,presence:state[id]}));const left=[...prev].filter(id=>!state[id]).map(id=>({peer:id}));prev=new Set(ids);for(const f of fns){try{f({peers,joined:[],left,updated:[]})}catch(e){}}};
- const api={name,isHost:()=>isHost,onClose:null,
-  presence(p){myPres=Object.assign({},myPres,p);if(me)state[me]=myPres;if(!isHost&&hostConn&&hostConn.open){try{hostConn.send({p:myPres})}catch(e){}}return Promise.resolve()},
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+function relayNS(){return{join:name=>new Promise(async(resolve,reject)=>{
+ if(!window.mqtt){try{await loadScript('https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js')}catch(e){reject({type:'network'});return}}
+ let urls=BROKERS;try{const q=new URLSearchParams(location.search).get('mq');if(q)urls=[q]}catch(e){}
+ const me='p'+Math.random().toString(36).slice(2,10),base='dodi/v2/'+name+'/',dec=new TextDecoder();
+ const fns=[],state={},seen={},seq={};let my={},n=0,closed=false,settled=false,dirty=true,prev=new Set();
+ const deliver=()=>{dirty=false;const ids=Object.keys(state);const peers=[{peer:me,sameTab:true,isMe:true,kind:'viewer',presence:my},...ids.map(id=>({peer:id,sameTab:false,isMe:false,kind:'viewer',presence:state[id]}))];
+  const left=[...prev].filter(id=>!state[id]).map(id=>({peer:id}));prev=new Set(ids);for(const f of fns){try{f({peers,joined:[],left,updated:[]})}catch(e){}}};
+ const drop=id=>{if(state[id]){delete state[id];delete seq[id];dirty=true}};
+ const timer=setInterval(()=>{const t=Date.now();for(const id in seen)if(t-seen[id]>6000){delete seen[id];drop(id)}if(dirty)deliver()},50);
+ const clients=urls.map(u=>{let c;try{c=mqtt.connect(u,{clientId:'dodi_'+me+'_'+Math.random().toString(36).slice(2,6),clean:true,keepalive:20,reconnectPeriod:2500,connectTimeout:9000,
+   will:{topic:base+me,payload:'',qos:0,retain:false}})}catch(e){return null}
+  c.on('connect',()=>{c.subscribe(base+'+',{qos:0});if(!settled){settled=true;resolve(api)}});
+  c.on('error',()=>{});
+  c.on('message',(t,buf)=>{if(closed)return;const id=t.slice(base.length);if(id===me||!/^p[a-z0-9]{1,12}$/.test(id))return;
+   if(!buf||!buf.length){delete seen[id];drop(id);return}if(buf.length>4000)return;
+   let d;try{d=JSON.parse(dec.decode(buf))}catch(e){return}
+   if(!d||typeof d.q!=='number'||!d.p||typeof d.p!=='object'||Array.isArray(d.p))return;
+   seen[id]=Date.now();if(state[id]&&d.q<=seq[id])return;seq[id]=d.q;state[id]=d.p;dirty=true});
+  return c}).filter(Boolean);
+ const api={name,isHost:()=>false,onClose:null,
+  presence(p){my=Object.assign({},my,p);const msg=JSON.stringify({q:++n,p:my});for(const c of clients)if(c.connected){try{c.publish(base+me,msg,{qos:0})}catch(e){}}return Promise.resolve()},
   onPeers(f){fns.push(f);setTimeout(deliver,0);return()=>{const i=fns.indexOf(f);if(i>=0)fns.splice(i,1)}},
-  leave(){closed=true;clearInterval(timer);try{peer.destroy()}catch(e){}return Promise.resolve()}};
- const asHost=()=>{isHost=true;timer=setInterval(()=>{state[me]=myPres;const msg={all:state};for(const c of conns.values())if(c.open){try{c.send(msg)}catch(e){}}deliver()},66);
-  peer.on('connection',c=>{c.on('open',()=>conns.set(c.peer,c));c.on('data',d=>{if(d&&d.p&&typeof d.p==='object'&&!Array.isArray(d.p))state[c.peer]=d.p});const gone=()=>{conns.delete(c.peer);delete state[c.peer]};c.on('close',gone);c.on('error',gone)});
-  peer.on('disconnected',()=>{if(!closed)try{peer.reconnect()}catch(e){}})};
- const asClient=()=>{peer=new Peer(undefined,peerOpt());peer.on('error',e=>fail(e));
-  peer.on('open',id=>{me=id;state[me]=myPres;hostConn=peer.connect(name,{serialization:'json'});
-   hostConn.on('open',()=>{hostConn.send({p:myPres});ok(api)});
-   hostConn.on('data',d=>{if(d&&d.all&&typeof d.all==='object'){state=Object.assign({},d.all);state[me]=myPres;deliver()}});
-   hostConn.on('close',()=>{if(closed)return;state={[me]:myPres};deliver();api.onClose&&api.onClose()});hostConn.on('error',e=>fail(e))})};
- peer=new Peer(name,peerOpt());
- peer.on('open',id=>{me=id;state[me]=myPres;asHost();ok(api)});
- peer.on('error',e=>{if(e&&e.type==='unavailable-id'&&!isHost){try{peer.destroy()}catch(_){}asClient()}else fail(e)});
- setTimeout(()=>fail(new Error('timeout')),20000)})}}
+  leave(){closed=true;clearInterval(timer);for(const c of clients){try{if(c.connected)c.publish(base+me,'',{qos:0});c.end(false)}catch(e){}}return Promise.resolve()}};
+ setTimeout(()=>{if(!settled){settled=true;closed=true;clearInterval(timer);for(const c of clients)try{c.end(true)}catch(e){}reject({type:'network'})}},15000)})}}
 
 const inClaude=!!(window.claude&&typeof claude.use==='function');
-let roomP=null;const getRoom=()=>roomP||(roomP=inClaude?Promise.resolve(claude.use('room')).then(r=>r||p2pNS()).catch(()=>p2pNS()):Promise.resolve(p2pNS()));
+let roomP=null;const getRoom=()=>roomP||(roomP=inClaude?Promise.resolve(claude.use('room')).then(r=>r||relayNS()).catch(()=>relayNS()):Promise.resolve(relayNS()));
 getRoom();
 const MP={on:false,code:'',room:null,me:null,name:'',remotes:new Map(),hitSeq:0,hits:[],shotN:0,kills:0,deaths:0,deathSeq:0,lastBy:'',sendT:0,respawnT:0,unsub:null,sbT:0};
 const tagCache=new Map();
@@ -1054,9 +1056,9 @@ function mpLeave(){if(MP.room){try{MP.unsub&&MP.unsub()}catch(e){}MP.room.leave(
 const mpNote=t=>{$('mpnote').textContent=t};
 async function mpEnter(code){code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);if(code.length<4){mpNote('اكتب رمزاً من 4 إلى 6 أحرف أو أرقام.');return}
  const nm=$('mpname').value.trim().replace(/[\u0000-\u001f]/g,'').slice(0,14)||'جندي';try{localStorage.setItem('dodi_name',nm)}catch(e){}
- mpNote('جارٍ الاتصال بالغرفة… قد يستغرق ذلك حتى 20 ثانية.');const ns=await getRoom();if(!ns){mpNote('اللعب الجماعي غير متاح هنا. افتح اللعبة من رابطها في claude.ai وأنت مسجّل الدخول، وتأكد أن صاحب اللعبة شاركها معك.');return}
- let room;try{room=await ns.join('dodi-'+code.toLowerCase())}catch(e){const t=e&&e.type;mpNote(t==='peer-unavailable'?'لم أجد غرفة بهذا الرمز. تأكد من الرمز وأن صاحب الغرفة ما زال داخل اللعبة.':t==='network'||t==='server-error'||t==='socket-error'?'تعذّر الوصول إلى خادم الاتصال. تأكد من الإنترنت وجرّب مرة أخرى.':'تعذّر دخول الغرفة الآن. حاول مرة أخرى بعد لحظات.');return}
- room.onClose=()=>{banner('انقطع الاتصال','صاحب الغرفة غادر اللعبة',4)};
+ mpNote('جارٍ الاتصال بالغرفة…');const ns=await getRoom();if(!ns){mpNote('اللعب الجماعي غير متاح هنا. افتح اللعبة من رابطها في claude.ai وأنت مسجّل الدخول، وتأكد أن صاحب اللعبة شاركها معك.');return}
+ let room;try{room=await ns.join('dodi-'+code.toLowerCase())}catch(e){const t=e&&e.type;mpNote(t==='network'?'تعذّر الوصول إلى خادم الاتصال. تأكد من الإنترنت وجرّب مرة أخرى.':'تعذّر دخول الغرفة الآن. حاول مرة أخرى بعد لحظات.');return}
+ 
  Object.assign(MP,{on:true,code,room,name:nm,hitSeq:0,hits:[],shotN:0,kills:0,deaths:0,deathSeq:0,lastBy:'',respawnT:0});
  start('pvp');pvpSpawn();MP.unsub=room.onPeers(onPeers);sendPres(true);banner('مواجهة حرّة','رمز الغرفة '+code+' • أرسله لأصدقائك',3.5)}
 
