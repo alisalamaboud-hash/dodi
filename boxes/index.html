@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chalk Boxes</title>
+<meta name="claude:search" content="Chalk Boxes: لعبة لوحية جماعية أونلاين بالعربية: يرسم اللاعبون خطوطاً بين النقاط بالتناوب، ومن يُغلق مربعاً يأخذه ويلعب مرة أخرى. تُلعب على سبورة طباشير داخل إطار خشبي على خلفية زرقاء، مع طاولات برمز للعب مع الأصدقاء، أو ضد الكمبيوتر، أو على نفس الجهاز. تشبه لعبة النقاط والمربعات Dots and Boxes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2346d6,#14286f);--bg2:light-dark(#1b37b0,#0e1d52);--ink:#fff;--soft:light-dark(#dbe4ff,#b9c6f2);--chalk:#26343a;--wood:#b8733f;--wood2:#8a4f26;--acc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Tajawal,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+claude-header,header.top{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg2)}
+h1{font:400 26px/1.05 Lalezar,Tajawal,sans-serif;margin:0;flex:1}
+h2{font:400 36px/1.05 Lalezar,Tajawal,sans-serif;margin:0 0 8px}
+main{max-width:1240px;margin:0 auto;padding:16px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#fff;color:#14286f;font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7)}
+button.acc{background:var(--acc);color:#1a1a1a}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff}
+select option{color:#000}
+input::placeholder{color:#c9d3f5}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center;padding-block:12px 28px}
+.hero h2{font-size:clamp(40px,7vw,64px)}
+.hero p{color:var(--soft);font-size:17px;max-width:46ch;margin:0 0 18px}
+.frame{background:linear-gradient(135deg,var(--wood),var(--wood2));padding:14px;border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.slate{background:radial-gradient(circle at 30% 20%,#33454c,var(--chalk) 60%,#1b262a);border-radius:8px;display:block;width:100%;height:auto;touch-action:manipulation}
+.card{background:rgba(0,0,0,.18);border-radius:18px;padding:18px;display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>input{flex:1 1 160px}
+.lbl{font-weight:700;font-size:15px}
+.note{color:var(--soft);font-size:14px;margin:0}
+.note a{color:var(--acc);font-weight:700}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:24px;align-items:start}
+.board{max-width:620px;width:100%;margin-inline:auto}
+.side{display:grid;gap:14px}
+.scores{display:grid;gap:8px}
+.pl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.18);border:2px solid transparent}
+.pl.on{border-color:var(--c);background:rgba(0,0,0,.32)}
+.pl i{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
+.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl span{font:400 26px/1 Lalezar,sans-serif}
+.status{font:400 26px/1.15 Lalezar,Tajawal,sans-serif;margin:0}
+.code{font:400 40px/1 Lalezar,sans-serif;letter-spacing:.12em;direction:ltr;display:inline-block;background:rgba(0,0,0,.25);padding:8px 16px;border-radius:12px}
+.who{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.who li{padding:8px 12px;background:rgba(255,255,255,.1);border-radius:10px}
+.ln line.v{stroke:rgba(255,255,255,.14);stroke-width:4;stroke-dasharray:2 10;stroke-linecap:round}
+.play .ln.free{cursor:pointer}
+.play .ln.free:hover line.v{stroke:var(--cur);stroke-dasharray:none;opacity:.7}
+.ln.new line.v{animation:draw .35s ease-out}
+@keyframes draw{from{stroke-width:22}}
+@media(prefers-reduced-motion:reduce){.ln.new line.v{animation:none}}
+[hidden]{display:none!important}
+.overlay{position:fixed;inset:0;background:rgba(5,12,40,.6);display:grid;place-items:center;padding:16px;z-index:5}
+.overlay .card{background:var(--bg2);max-width:420px;width:100%;text-align:center}
+@media(max-width:760px){.hero,.game{grid-template-columns:minmax(0,1fr)}.hero .frame{order:-1;max-width:360px;margin-inline:auto;width:100%}}
+</style>
+</head>
+<body>
+<claude-header><h1 dir="ltr" style="text-align:end">Chalk Boxes</h1></claude-header>
+<main>
+<section id="home">
+  <div class="hero">
+    <div>
+      <h2>صِل النقاط… واخطف المربعات</h2>
+      <p>كل لاعب يرسم خطاً واحداً في دوره. من يُغلق الضلع الرابع لمربع يكتب عليه اسمه ويلعب مرة أخرى. صاحب أكثر المربعات يفوز. من 2 إلى 4 لاعبين.</p>
+      <div class="card">
+        <label class="lbl" for="nm">اسمك في اللعبة</label>
+        <input id="nm" maxlength="16" placeholder="اكتب اسمك" autocomplete="nickname">
+        <div class="lbl">العب أونلاين مع أصدقائك</div>
+        <div class="row">
+          <button id="create" class="acc" disabled>إنشاء طاولة جديدة</button>
+        </div>
+        <div class="row">
+          <input id="code" maxlength="4" placeholder="رمز الطاولة" dir="ltr" autocapitalize="off">
+          <button id="join" disabled>انضمام</button>
+        </div>
+        <p class="note" id="net">جارٍ الاتصال بخدمة اللعب الجماعي…</p>
+        <div class="lbl">أو العب الآن</div>
+        <div class="row">
+          <button id="bot" class="alt">ضد الكمبيوتر</button>
+          <select id="lcount" aria-label="عدد اللاعبين"><option value="2">لاعبان</option><option value="3">3 لاعبين</option><option value="4">4 لاعبين</option></select>
+          <button id="local" class="alt">على نفس الجهاز</button>
+        </div>
+      </div>
+    </div>
+    <div class="frame"><svg class="slate" id="demo" viewBox="0 0 448 448" aria-hidden="true"></svg></div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="game">
+    <div class="frame board"><svg class="slate" id="svg" role="img" aria-label="لوحة اللعب"></svg></div>
+    <div class="side">
+      <p class="status" id="status"></p>
+      <div class="scores" id="scores"></div>
+      <div class="card" id="lobby" hidden>
+        <div>رمز الطاولة — أرسله لأصدقائك:</div>
+        <div class="row"><span class="code" id="tcode"></span><button class="alt" id="copy">نسخ</button><button class="alt" id="copyl">نسخ رابط الدعوة</button></div>
+        <div class="lbl">الموجودون على الطاولة</div>
+        <ul class="who" id="who"></ul>
+        <div class="row">
+          <label class="lbl" for="size">حجم اللوحة</label>
+          <select id="size"><option value="3">3×3</option><option value="4" selected>4×4</option><option value="5">5×5</option><option value="6">6×6</option></select>
+          <button class="acc" id="start">ابدأ اللعبة</button>
+        </div>
+        <p class="note" id="lnote"></p>
+      </div>
+      <div class="row">
+        <button class="acc" id="skip" hidden>تخطَّ دوره</button>
+        <button class="alt" id="again" hidden>جولة جديدة</button>
+        <button class="alt" id="leave">خروج</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="overlay" id="win" hidden><div class="card"><h2 id="wtext"></h2><p class="note" id="wsub"></p><div class="row" style="justify-content:center"><button class="acc" id="wagain">جولة جديدة</button><button class="alt" id="wclose">عرض اللوحة</button></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const SITE='https://alisalamaboud-hash.github.io/dodi/boxes/';
+const COL=['#ff5c8a','#3ec7ff','#ffd23f','#7cf29a'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem('cb_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('cb_'+k,v)}catch(e){}}};
+
+let room=null,table=null,mode=null,S=null,peers=[],myPeer=null,shownOver=null,botTimer=null,lastSeen=-1,awayT=0;
+$('#nm').value=store.get('nm')||'';
+const myName=()=>($('#nm').value.trim()||'لاعب').slice(0,16);
+$('#nm').addEventListener('input',()=>store.set('nm',$('#nm').value.trim()));
+
+/* ---------- game rules ---------- */
+const H=n=>(n+1)*n;
+function newGame(pl,n,v){return{g:Math.random().toString(36).slice(2,8),v,t:Date.now(),n,pl,L:'0'.repeat(2*n*(n+1)),B:'0'.repeat(n*n),sc:pl.map(()=>0),tu:0,last:-1,over:false}}
+function geom(i,n){const G=100,P=24;if(i<H(n)){const r=Math.floor(i/n),c=i%n;return[P+c*G,P+r*G,P+c*G+G,P+r*G]}const j=i-H(n),r=Math.floor(j/(n+1)),c=j%(n+1);return[P+c*G,P+r*G,P+c*G,P+r*G+G]}
+function boxesOf(i,n){const b=[];if(i<H(n)){const r=Math.floor(i/n),c=i%n;if(r>0)b.push((r-1)*n+c);if(r<n)b.push(r*n+c)}else{const j=i-H(n),r=Math.floor(j/(n+1)),c=j%(n+1);if(c>0)b.push(r*n+c-1);if(c<n)b.push(r*n+c)}return b}
+function edges(b,n){const r=Math.floor(b/n),c=b%n;return[r*n+c,(r+1)*n+c,H(n)+r*(n+1)+c,H(n)+r*(n+1)+c+1]}
+const sides=(L,b,n)=>edges(b,n).filter(e=>L[e]!=='0').length;
+function move(st,i){
+  if(st.over||st.L[i]!=='0')return null;
+  const s=JSON.parse(JSON.stringify(st)),n=s.n;
+  s.L=s.L.slice(0,i)+(s.tu+1)+s.L.slice(i+1);
+  let got=0;
+  for(const b of boxesOf(i,n))if(sides(s.L,b,n)===4){s.B=s.B.slice(0,b)+(s.tu+1)+s.B.slice(b+1);s.sc[s.tu]++;got++}
+  if(!got)s.tu=(s.tu+1)%s.pl.length;
+  s.last=i;s.v++;s.t=Date.now();s.over=!s.B.includes('0');
+  return s;
+}
+function botPick(st){
+  const n=st.n,free=[];for(let i=0;i<st.L.length;i++)if(st.L[i]==='0')free.push(i);
+  const L=st.L,take=[],safe=[],risk=[];
+  for(const i of free){const bs=boxesOf(i,n),s3=bs.map(b=>sides(L,b,n));
+    if(s3.includes(3))take.push(i);else if(!s3.includes(2))safe.push(i);else risk.push([i,s3.filter(x=>x===2).length])}
+  const r=a=>a[Math.floor(Math.random()*a.length)];
+  if(take.length)return r(take);if(safe.length)return r(safe);
+  risk.sort((a,b)=>a[1]-b[1]);return r(risk.filter(x=>x[1]===risk[0][1]).map(x=>x[0]));
+}
+
+/* ---------- drawing ---------- */
+function svgBoard(st,play){
+  const n=st.n,W=n*100+48;let h='';
+  for(let b=0;b<n*n;b++){const o=+st.B[b];if(!o)continue;const r=Math.floor(b/n),c=b%n,x=24+c*100,y=24+r*100;
+    h+=`<rect x="${x+6}" y="${y+6}" width="88" height="88" rx="8" fill="${COL[o-1]}" opacity=".28"/><text x="${x+50}" y="${y+64}" text-anchor="middle" font-family="Lalezar,Tajawal,sans-serif" font-size="44" fill="${COL[o-1]}">${esc(st.pl[o-1]?.ic||(st.pl[o-1]?.nm||'?').slice(0,1))}</text>`}
+  for(let i=0;i<st.L.length;i++){const[x1,y1,x2,y2]=geom(i,n),o=+st.L[i];
+    const vis=o?`<line class="v" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${COL[o-1]};stroke-width:${i===st.last?11:8};stroke-dasharray:none;stroke-linecap:round"/>`:`<line class="v" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    const hx=Math.min(x1,x2)-(x1===x2?22:-10),hy=Math.min(y1,y2)-(y1===y2?22:-10),hw=x1===x2?44:80,hh=y1===y2?44:80;
+    h+=`<g class="ln${o?'':' free'}${i===st.last?' new':''}" data-i="${i}">${vis}${o?'':`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="transparent"/>`}</g>`}
+  for(let r=0;r<=n;r++)for(let c=0;c<=n;c++)h+=`<circle cx="${24+c*100}" cy="${24+r*100}" r="8" fill="#f4f1e8"/>`;
+  return{h,W};
+}
+function demo(){const pl=[{nm:'سارة'},{nm:'علي'}];let s=newGame(pl,4,0);
+  const seq=[0,4,1,20,25,5,21,26,8,9,22,13,2,30,31,6];for(const i of seq){const t=move(s,i);if(t)s=t}
+  const{h}=svgBoard(s,false);$('#demo').innerHTML=h;$('#demo').setAttribute('viewBox','0 0 448 448')}
+demo();
+
+/* ---------- state & render ---------- */
+function canMove(){if(!S||S.over)return false;const p=S.pl[S.tu];if(mode==='online')return p.p===myPeer;if(mode==='bot')return p.p==='me';return true}
+const curAway=()=>mode==='online'&&S&&!S.over&&!peers.some(p=>p.peer===S.pl[S.tu].p);
+function updSkip(){if(curAway()){if(!awayT)awayT=Date.now()}else awayT=0;$('#skip').hidden=!(awayT&&Date.now()-awayT>15000)}
+function render(){
+  $('#home').hidden=!!mode;$('#game').hidden=!mode;
+  if(!mode)return;
+  const lobby=mode==='online'&&(!S||S.over);
+  $('#lobby').hidden=!lobby;
+  $('#again').hidden=!(mode!=='online'&&S&&S.over);
+  const svg=$('#svg');
+  if(S){const{h,W}=svgBoard(S,canMove());svg.innerHTML=h;svg.setAttribute('viewBox',`0 0 ${W} ${W}`);
+    svg.classList.toggle('play',canMove());svg.style.setProperty('--cur',COL[S.tu]);
+    $('#scores').innerHTML=S.pl.map((p,k)=>`<div class="pl${!S.over&&k===S.tu?' on':''}" style="--c:${COL[k]}"><i></i><b>${esc(p.nm)}${mode==='online'&&p.p===myPeer?' (أنت)':''}${p.p==='bot'?' 🤖':''}</b><span>${S.sc[k]}</span></div>`).join('');
+    const cur=S.pl[S.tu];
+    $('#status').textContent=S.over?'انتهت الجولة':canMove()?(mode==='local'?`دور ${cur.nm}`:'دورك — ارسم خطاً'):curAway()?`بانتظار عودة ${cur.nm}…`:`دور ${cur.nm}…`;
+  }else{const{h,W}=svgBoard(newGame([],+$('#size').value,0),false);svg.innerHTML=h;svg.setAttribute('viewBox',`0 0 ${W} ${W}`);svg.classList.remove('play');$('#scores').innerHTML='';$('#status').textContent='بانتظار بدء اللعبة'}
+  updSkip();
+  if(lobby){
+    const list=peers.filter(p=>p.kind==='viewer');
+    $('#who').innerHTML=list.map((p,k)=>`<li>${esc(p.presence?.nm||'لاعب')}${p.sameTab?' (أنت)':''}${k>=4?' — متفرج':''}</li>`).join('');
+    $('#start').disabled=list.length<2;
+    $('#lnote').textContent=list.length<2?'تحتاج لاعباً ثانياً على الأقل. أرسل لصديقك رابط الدعوة، أو يفتح اللعبة ويكتب الرمز.':'أول 4 أشخاص يلعبون، والباقون يتفرجون.';
+  }
+  if(S&&S.over&&shownOver!==S.g+S.v){shownOver=S.g+S.v;
+    const m=Math.max(...S.sc),w=S.pl.filter((p,k)=>S.sc[k]===m);
+    $('#wtext').textContent=w.length>1?'تعادل!':`الفائز: ${w[0].nm}`;
+    $('#wsub').textContent=S.pl.map((p,k)=>`${p.nm}: ${S.sc[k]}`).join(' · ');
+    $('#win').hidden=false}
+  if(mode==='bot'&&S&&!S.over&&S.pl[S.tu].p==='bot'&&!botTimer)botTimer=setTimeout(()=>{botTimer=null;const t=move(S,botPick(S));if(t){S=t;render()}},650);
+}
+$('#svg').addEventListener('click',e=>{const g=e.target.closest('.ln.free');if(!g||!canMove())return;const t=move(S,+g.dataset.i);if(!t)return;S=t;publish();render()});
+setInterval(()=>{if(mode==='online')updSkip()},1000);
+$('#skip').onclick=()=>{if(!curAway())return;const s=JSON.parse(JSON.stringify(S));s.tu=(s.tu+1)%s.pl.length;s.v++;s.t=Date.now();S=s;awayT=0;publish();render()};
+
+/* ---------- online ---------- */
+function better(a,b){return !b||a.v>b.v||(a.v===b.v&&a.t>b.t)}
+function valid(s){return s&&typeof s==='object'&&Number.isInteger(s.n)&&s.n>=3&&s.n<=6&&Array.isArray(s.pl)&&s.pl.length>=2&&s.pl.length<=4&&typeof s.L==='string'&&s.L.length===2*s.n*(s.n+1)&&typeof s.B==='string'&&s.B.length===s.n*s.n&&Array.isArray(s.sc)&&Number.isInteger(s.v)&&Number.isInteger(s.tu)&&s.tu>=0&&s.tu<s.pl.length}
+function publish(){if(mode==='online'&&table&&S)table.presence({st:S}).catch(()=>{})}
+function sync(){
+  let best=S;
+  for(const p of peers){const s=p.presence?.st;if(valid(s)&&better(s,best))best=s}
+  let changed=best!==S;S=best;
+  if(S&&!S.over&&myPeer&&!S.pl.some(p=>p.p===myPeer)){const here=new Set(peers.map(p=>p.peer));
+    const k=S.pl.findIndex(p=>p.nm===myName()&&!here.has(p.p));
+    if(k>=0){S=JSON.parse(JSON.stringify(S));S.pl[k].p=myPeer;S.v++;S.t=Date.now();changed=true}}
+  if(changed)publish();
+}
+async function openTable(code){
+  code=code.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,4);
+  if(code.length<4){$('#net').textContent='الرمز من 4 خانات.';return}
+  $('#net').textContent='جارٍ الدخول إلى الطاولة…';
+  try{
+    table=await room.join('t-'+code);
+  }catch(e){if(e&&e.code==='not_permitted')offerSite('لا يمكنك دخول الطاولات بهذا الرابط.');else $('#net').textContent=e&&e.code==='network'?'تعذّر الوصول إلى خادم الاتصال. تأكد من الإنترنت وجرّب مرة أخرى.':'تعذّر الدخول إلى الطاولة، حاول مجدداً.';return}
+  mode='online';S=null;$('#tcode').textContent=code.toUpperCase();
+  try{if(!inClaude)history.replaceState(null,'','#t-'+code)}catch(e){}
+  table.presence({nm:myName()}).catch(()=>{});
+  table.onPeers(ch=>{peers=ch.peers;myPeer=peers.find(p=>p.sameTab)?.peer||myPeer;sync();render()});
+  render();
+}
+$('#create').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<4;i++)c+=a[Math.floor(Math.random()*a.length)];openTable(c)};
+$('#join').onclick=()=>openTable($('#code').value);
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')openTable($('#code').value)});
+$('#start').onclick=()=>{const list=peers.filter(p=>p.kind==='viewer').slice(0,4);if(list.length<2)return;
+  S=newGame(list.map(p=>({nm:String(p.presence?.nm||'لاعب').slice(0,16),p:p.peer})),+$('#size').value,(S?.v||0)+1);$('#win').hidden=true;publish();render()};
+async function copyTxt(btn,txt,lab){try{await navigator.clipboard.writeText(txt);btn.textContent='تم النسخ'}catch(e){btn.textContent='انسخه يدوياً'}setTimeout(()=>btn.textContent=lab,1600)}
+$('#copy').onclick=()=>copyTxt($('#copy'),$('#tcode').textContent,'نسخ');
+$('#copyl').onclick=()=>copyTxt($('#copyl'),SITE+'#t-'+$('#tcode').textContent.toLowerCase(),'نسخ رابط الدعوة');
+
+/* ---------- offline modes ---------- */
+$('#bot').onclick=()=>{mode='bot';S=newGame([{nm:myName(),p:'me'},{nm:'الكمبيوتر',p:'bot',ic:'ك'}],4,1);render()};
+$('#local').onclick=()=>{mode='local';const k=+$('#lcount').value;S=newGame(Array.from({length:k},(_,i)=>({nm:`لاعب ${i+1}`,p:'me',ic:String(i+1)})),4,1);render()};
+function again(){$('#win').hidden=true;if(mode==='online'){S=S?{...S,over:true}:S;render();return}S=newGame(S.pl,S.n,1);render()}
+$('#again').onclick=again;$('#wagain').onclick=again;$('#wclose').onclick=()=>$('#win').hidden=true;
+$('#leave').onclick=()=>{clearTimeout(botTimer);botTimer=null;if(table){table.leave().catch(()=>{});table=null}mode=null;S=null;peers=[];awayT=0;$('#win').hidden=true;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}render()};
+
+/* ---------- relay rooms (public MQTT brokers) for the game on its own website ---------- */
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+function loadScript(u){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function relayNS(){return{join:name=>new Promise(async(resolve,reject)=>{
+ if(!window.mqtt){try{await loadScript('https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js')}catch(e){reject({code:'network'});return}}
+ let urls=BROKERS;try{const q=new URLSearchParams(location.search).get('mq');if(q)urls=[q]}catch(e){}
+ const me='p'+Math.random().toString(36).slice(2,10),base='chalkboxes/v1/'+name+'/',dec=new TextDecoder();
+ const fns=[],state={},seen={},seq={};let my={},n=0,closed=false,settled=false,dirty=true,clients=[];
+ const deliver=()=>{dirty=false;const ids=Object.keys(state).sort();const peers=[{peer:me,sameTab:true,kind:'viewer',presence:my},...ids.map(id=>({peer:id,sameTab:false,kind:'viewer',presence:state[id]}))];for(const f of fns){try{f({peers})}catch(e){}}};
+ const send=()=>{if(closed)return;const msg=JSON.stringify({q:++n,p:my});for(const c of clients)if(c.connected){try{c.publish(base+me,msg,{qos:0})}catch(e){}}};
+ const timer=setInterval(()=>{const t=Date.now();for(const id in seen)if(t-seen[id]>9000){delete seen[id];delete state[id];delete seq[id];dirty=true}if(dirty)deliver()},100);
+ const beat=setInterval(send,2500);
+ const stop=()=>{closed=true;clearInterval(timer);clearInterval(beat)};
+ clients=urls.map(u=>{let c;try{c=mqtt.connect(u,{clientId:'cb_'+me+'_'+Math.random().toString(36).slice(2,6),clean:true,keepalive:20,reconnectPeriod:2500,connectTimeout:9000,will:{topic:base+me,payload:'',qos:0,retain:false}})}catch(e){return null}
+  c.on('connect',()=>{c.subscribe(base+'+',{qos:0});send();if(!settled){settled=true;resolve(api)}});
+  c.on('error',()=>{});
+  c.on('message',(t,buf)=>{if(closed)return;const id=t.slice(base.length);if(id===me||!/^p[a-z0-9]{1,12}$/.test(id))return;
+   if(!buf||!buf.length){delete seen[id];if(state[id]){delete state[id];delete seq[id];dirty=true}return}if(buf.length>6000)return;
+   let d;try{d=JSON.parse(dec.decode(buf))}catch(e){return}
+   if(!d||typeof d.q!=='number'||!d.p||typeof d.p!=='object'||Array.isArray(d.p))return;
+   const fresh=!state[id];seen[id]=Date.now();if(!fresh&&d.q<=seq[id])return;seq[id]=d.q;state[id]=d.p;dirty=true;if(fresh)setTimeout(send,150)});
+  return c}).filter(Boolean);
+ const api={presence(p){my=Object.assign({},my,p);dirty=true;send();return Promise.resolve()},
+  onPeers(f){fns.push(f);setTimeout(deliver,0);return()=>{const i=fns.indexOf(f);if(i>=0)fns.splice(i,1)}},
+  leave(){for(const c of clients){try{if(c.connected)c.publish(base+me,'',{qos:0});c.end(false)}catch(e){}}stop();return Promise.resolve()}};
+ setTimeout(()=>{if(!settled){settled=true;stop();for(const c of clients)try{c.end(true)}catch(e){}reject({code:'network'})}},15000)})}}
+
+/* ---------- connect ---------- */
+const inClaude=!!(window.claude&&typeof window.claude.use==='function');
+function offerSite(lead){$('#net').innerHTML=esc(lead)+' للعب مع أي صديق بدون تسجيل دخول افتح اللعبة من موقعها: <a href="'+SITE+'" target="_blank" rel="noopener">'+SITE.replace('https://','')+'</a>. ويمكنك اللعب ضد الكمبيوتر الآن.'}
+const m=/^#t-([a-z0-9]{4})$/.exec(location.hash||'');if(m)$('#code').value=m[1].toUpperCase();
+(async()=>{
+  if(inClaude){try{room=await window.claude.use('room')}catch(e){room=null}}
+  else room=relayNS();
+  if(room){$('#create').disabled=false;$('#join').disabled=false;$('#net').textContent=m?'اكتب اسمك ثم اضغط «انضمام».':'أنشئ طاولة وأرسل رمزها أو رابط الدعوة، أو اكتب رمز صديقك.'}
+  else offerSite('اللعب الجماعي داخل claude.ai يحتاج أن تكون مسجّل الدخول ومدعواً ببريدك.');
+})();
+render();
+}
+</script>
+</body>
+</html>

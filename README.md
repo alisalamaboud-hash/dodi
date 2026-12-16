@@ -9,3 +9,5 @@
 - يعمل على الكمبيوتر والجوال والآيباد وذراع التحكم، مع أزرار لمس وخريطة صغيرة يمكن نقلها وتغيير حجمها.
 
 العب هنا: https://alisalamaboud-hash.github.io/dodi/
+
+- لعبة ثانية: Chalk Boxes (النقاط والمربعات) أونلاين برمز طاولة: https://alisalamaboud-hash.github.io/dodi/boxes/
